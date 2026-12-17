@@ -1,0 +1,239 @@
+:root {
+  scrollbar-gutter: stable;
+  background: var(--paper);
+  color-scheme: light;
+  --paper: #faf8f2;
+  --ink: #222320;
+  --muted: #62625d;
+  --accent: #ea602e;
+  --track: #ebe9e1;
+  --surface: #fffef9;
+  --border: #e2dfd5;
+}
+
+:root:has([data-theme="dark"]) {
+  color-scheme: dark;
+  --paper: #181c22;
+  --ink: #f7f3e9;
+  --muted: #babcc0;
+  --accent: #ffb96b;
+  --track: #30363e;
+  --surface: #22272f;
+  --border: #363d47;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  box-sizing: border-box;
+  padding: max(5rem, 50svh - 17rem) clamp(1rem, 4vw, 2.5rem) 3rem;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: start center;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+.home {
+  width: min(100%, 54rem);
+}
+
+.landscape {
+  display: block;
+  width: min(100%, 24rem);
+  height: auto;
+  margin: 0 auto 1.5rem;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(3rem, 8vw, 5rem);
+  letter-spacing: -0.065em;
+  line-height: 1.05;
+}
+
+h1 span {
+  color: var(--accent);
+}
+
+p {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+
+.cards {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.75rem, 1.6vw, 1.125rem);
+  margin-top: clamp(2rem, 6vh, 4rem);
+}
+
+.card {
+  position: relative;
+  padding: clamp(1rem, 2.4vw, 1.5rem);
+  text-align: left;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 3px 5px #18181806;
+}
+
+.card-heading {
+  display: grid;
+  gap: 1.5rem;
+  font-size: clamp(1.125rem, 2.2vw, 1.35rem);
+  letter-spacing: -0.035em;
+  font-weight: 600;
+}
+
+.illustration, .arrow {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.illustration {
+  width: clamp(3.5rem, 7vw, 4.5rem);
+  margin-left: -0.25rem;
+}
+
+.arrow {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  width: 1.25rem;
+  color: var(--muted);
+  stroke-width: 2;
+}
+
+.card:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--accent);
+}
+
+.card:is(:hover, :focus-visible, [aria-expanded="true"]) .arrow {
+  color: var(--accent);
+}
+
+.card[aria-expanded="true"] .arrow {
+  transform: rotate(180deg);
+}
+
+.card-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.card-details > span {
+  overflow: hidden;
+}
+
+.card[aria-expanded="true"] .card-details {
+  grid-template-rows: 1fr;
+  margin-top: 0.75rem;
+  opacity: 1;
+}
+
+.theme-switch {
+  display: inline-flex;
+  position: absolute;
+  top: clamp(1rem, 3vw, 2rem);
+  right: clamp(1rem, 3vw, 2rem);
+  padding: 4px;
+  border: 0;
+  border-radius: 2rem;
+  background: var(--track);
+  color: var(--muted);
+}
+
+.theme-switch::before {
+  content: "";
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 4px #0002;
+}
+
+.theme-switch[aria-checked="true"]::before {
+  transform: translateX(100%);
+}
+
+.theme-switch svg {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.theme-switch[aria-checked="false"] svg:first-child,
+.theme-switch[aria-checked="true"] svg:last-child {
+  color: var(--accent);
+}
+
+@media (max-width: 46rem) {
+  .home {
+    max-width: 27rem;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card-heading {
+    gap: 1rem;
+  }
+
+  .landscape {
+    width: min(100%, 18rem);
+    margin-bottom: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card, .arrow {
+    transition: transform 180ms ease, border-color 180ms ease, color 180ms ease;
+  }
+
+  .card-details {
+    transition: grid-template-rows 280ms ease, margin-top 280ms ease, opacity 220ms ease;
+  }
+
+  .theme-switch::before {
+    transition: transform 200ms ease;
+  }
+}
