@@ -42,19 +42,19 @@ test('reviews large diffs in parts and preserves file context', () => {
 
 test('requires a complete model response grounded in added code', () => {
   const [{ added }] = batches('+++ b/app.js\n@@ -8,2 +8,2 @@\n context\n-old()\n+newCall()')
-  const finding = { source_line_id: 101, problem: 'Duplicate work', fix: 'Remove duplicate call' }
+  const finding = { source_line_id: 101, quote: 'newCall()', problem: 'Duplicate work', fix: 'Remove duplicate call' }
   const result = JSON.stringify({ findings: [finding] })
   assert.deepEqual(added, [{ file: 'app.js', line: 9, evidence: 'newCall()' }])
   assert.deepEqual(validateReview(result, added), [{ ...added[0], problem: finding.problem, fix: finding.fix }])
   assert.deepEqual(validateReview('{"findings":[]}', added), [])
-  assert.throws(() => validateReview(result, []))
+  assert.equal(validateReview(result, [])[0].unverified, true)
   assert.throws(() => validateReview('{}', added))
   assert.throws(() => validateReview('incomplete', added))
 })
 
 test('SQL advice always calls for parameter binding', () => {
-  const result = { source_line_id: 101, problem: 'SQL injection', fix: 'Escape the input' }
-  const [finding] = validateReview(JSON.stringify({ findings: [result] }), [{ line: 7 }])
+  const result = { source_line_id: 101, quote: "'db.query'", problem: 'SQL injection', fix: 'Escape the input' }
+  const [finding] = validateReview(JSON.stringify({ findings: [result] }), [{ line: 7, evidence: 'db.query(text)' }])
   assert.match(finding.fix, /Bind values/)
   assert.doesNotMatch(finding.fix, /escape/i)
 })
