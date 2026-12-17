@@ -10,6 +10,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  review:
+    name: AI code review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Check page objects and SQL safety
+        run: |
+          node --test skills/review-pr/scripts/reviewer.test.js
+          node skills/review-pr/scripts/policy.js
+      - name: Download and verify the local AI reviewer
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o llama.tar.gz https://github.com/ggml-org/llama.cpp/releases/download/b13411/llama-b13411-bin-ubuntu-x64.tar.gz
+          echo '8e847516eed1f63fdb10921594470212d9c62cedcbeda764b3d0e4914c559dd9  llama.tar.gz' | sha256sum --check
+          mkdir llama
+          tar -xzf llama.tar.gz -C llama --strip-components=1
+          curl -fsSL --retry 3 -o model.gguf https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF/resolve/f74adce6aa16316c625447af059dbebe4983757c/qwen2.5-coder-3b-instruct-q4_k_m.gguf
+          echo '724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7  model.gguf' | sha256sum --check
+      - name: Review the pull request diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          "$RUNNER_TEMP/llama/llama-server" -m "$RUNNER_TEMP/model.gguf" --host 127.0.0.1 --port 8080 -c 16384 -np 1 --no-webui > "$RUNNER_TEMP/llama.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..60}; do
+            kill -0 "$server" || { tail "$RUNNER_TEMP/llama.log"; exit 1; }
+            if curl -fs http://127.0.0.1:8080/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/health
+          node skills/review-pr/scripts/review.js
+
   lint:
     name: Website lint
     runs-on: ubuntu-latest
