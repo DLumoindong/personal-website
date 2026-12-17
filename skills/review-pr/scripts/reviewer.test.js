@@ -34,19 +34,27 @@ test('allows bound parameters and client-only filters', () => {
 test('reviews large diffs in parts and preserves file context', () => {
   const header = 'diff --git a/a.js b/a.js'
   const diff = [header, '+first change', '+second change'].join('\n')
-  const parts = [...batches(diff, 45)]
+  const parts = [...batches(diff, 48)]
   assert.equal(parts.length, 2)
-  assert.ok(parts.every(part => part.startsWith(header)))
-  assert.ok(parts[1].includes('+second change'))
+  assert.ok(parts.every(part => part.text.startsWith(header)))
+  assert.ok(parts[1].text.includes('+second change'))
 })
 
 test('requires a complete model response grounded in added code', () => {
-  const diff = '-old()\n+newCall()'
-  const finding = { evidence: 'newCall()', problem: 'Duplicate work', fix: 'Remove duplicate call' }
+  const [{ added }] = batches('+++ b/app.js\n@@ -8,2 +8,2 @@\n context\n-old()\n+newCall()')
+  const finding = { source_line_id: 101, problem: 'Duplicate work', fix: 'Remove duplicate call' }
   const result = JSON.stringify({ findings: [finding] })
-  assert.deepEqual(validateReview(result, diff), [finding])
-  assert.deepEqual(validateReview('{"findings":[]}', diff), [])
-  assert.throws(() => validateReview(result.replace('newCall()', 'old()'), diff))
-  assert.throws(() => validateReview('{}', diff))
-  assert.throws(() => validateReview('incomplete', diff))
+  assert.deepEqual(added, [{ file: 'app.js', line: 9, evidence: 'newCall()' }])
+  assert.deepEqual(validateReview(result, added), [{ ...added[0], problem: finding.problem, fix: finding.fix }])
+  assert.deepEqual(validateReview('{"findings":[]}', added), [])
+  assert.throws(() => validateReview(result, []))
+  assert.throws(() => validateReview('{}', added))
+  assert.throws(() => validateReview('incomplete', added))
+})
+
+test('SQL advice always calls for parameter binding', () => {
+  const result = { source_line_id: 101, problem: 'SQL injection', fix: 'Escape the input' }
+  const [finding] = validateReview(JSON.stringify({ findings: [result] }), [{ line: 7 }])
+  assert.match(finding.fix, /Bind values/)
+  assert.doesNotMatch(finding.fix, /escape/i)
 })
