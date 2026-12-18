@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
+import { saveReport } from './report.js'
 
 const rules = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8')
 const instructions = `${rules}
@@ -110,6 +111,7 @@ if (import.meta.main) {
   }
   // Keep model output inert in both the log and the GitHub summary.
   const blocking = findings.filter(finding => !finding.unverified)
+  saveReport(findings)
   const report = findings.length ? JSON.stringify(findings, null, 2) : 'No violations found.'
   console.log(JSON.stringify({ batches: count, findings }))
   if (GITHUB_STEP_SUMMARY) {

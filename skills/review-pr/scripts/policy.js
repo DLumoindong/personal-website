@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { parseSync } from 'rolldown/utils'
+import { saveReport } from './report.js'
 
 const locator = /^(locator|frameLocator|goto|getBy(Role|Text|Label|Placeholder|Title|AltText|TestId))$/
 const sqlMethod = /^(query|execute|prepare|raw|\$(query|execute)RawUnsafe)$/
@@ -49,11 +50,14 @@ export function checkSource(file, source) {
 }
 
 if (import.meta.main) {
+  const findings = []
   const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0')
   for (const file of files.filter(path => /\.[cm]?[jt]sx?$/.test(path))) {
     for (const issue of checkSource(file, readFileSync(file, 'utf8'))) {
       console.error(JSON.stringify(issue))
+      findings.push({ file, line: issue.line, problem: issue.message })
       process.exitCode = 1
     }
   }
+  if (findings.length) saveReport(findings, { skippedAI: true })
 }
