@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkSource } from './policy.js'
+import { publicFinding } from './report.js'
 import { batches, validateReview } from './review.js'
+
+test('PR reports include policy and AI feedback without copying raw source', () => {
+  const [issue] = checkSource('tests/home.spec.js', "page.getByText('Hello')")
+  assert.equal(publicFinding(issue).problem, issue.message)
+  const finding = publicFinding({ file: 'src/App.jsx', line: 8, problem: 'Duplicate work',
+    fix: 'Reuse the existing result', evidence: 'source', quote: 'source' })
+  assert.equal(finding.line, 8)
+  assert.equal(finding.fix, 'Reuse the existing result')
+  assert.ok(!('evidence' in finding) && !('quote' in finding))
+  assert.equal(publicFinding({ unverified: true, problem: 'Unclear' }).unverified, true)
+})
 
 test('specs delegate selectors to page objects', () => {
   const code = "const search = page.getByRole('searchbox')"
