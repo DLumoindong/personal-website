@@ -85,3 +85,18 @@ test('a real quote can support a blocker or an unverified claim', async () => {
   const invalid = [answer, '{}']
   await assert.rejects(review(batch, async () => invalid.shift()), /Invalid finding verification/)
 })
+
+test('repeated suggestions and copied fixture feedback are advisory', () => {
+  const file = 'example.test.js'
+  const added = [
+    { file, line: 1, evidence: 'const item = loadItem()' },
+    { file, line: 2, evidence: "const example = { problem: 'Missing title', fix: 'Add a title' }" },
+  ]
+  const findings = [
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Move this code', fix: 'Move this code' },
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Missing title', fix: 'Add a title' },
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Missing await', fix: 'Await loadItem()' },
+  ]
+  const results = validateReview(JSON.stringify({ findings }), added)
+  assert.deepEqual(results.map(item => Boolean(item.unverified)), [true, true, false])
+})

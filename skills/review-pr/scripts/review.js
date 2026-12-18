@@ -75,6 +75,13 @@ export function validateReview(content, added) {
     const matches = added.filter(line => excerpt.length >= 6 && line.evidence.includes(excerpt))
     const source = matches.length === 1 ? matches[0] : matches.find(line => line === added[id - 101])
     if (!source) return { unverified: true, quote, problem }
+    // Repeating a proposed fix gives no reason for it. A test's example report
+    // is also not independent evidence of a defect in the test itself.
+    const repeatsFix = problem.trim().toLowerCase() === fix.trim().toLowerCase()
+    const echoesFixture = /\.(spec|test)\.[cm]?[jt]sx?$/.test(source.file) &&
+      added.some(line => line.file === source.file && /\bproblem\s*:/.test(line.evidence) &&
+        line.evidence.includes(problem) && line.evidence.includes(fix))
+    if (repeatsFix || echoesFixture) return { ...source, unverified: true, problem }
     // Never pass through speculative database API or escaping advice.
     const sql = /\bsql\b|\bsqli\b|\bquery injection\b/i.test(problem + ' ' + fix)
     return { ...source, problem, fix: sql
