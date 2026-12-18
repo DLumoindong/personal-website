@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review pull requests"
+  short_description: "Check code quality, page objects, and SQL safety"
+  default_prompt: "Use $review-pr to review these proposed changes before merging."

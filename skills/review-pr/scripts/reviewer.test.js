@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { checkSource } from './policy.js'
+import { batches, validateReview } from './review.js'
+
+test('specs delegate selectors to page objects', () => {
+  const code = "const search = page.getByRole('searchbox')"
+  assert.equal(checkSource('tests/home.spec.js', code).length, 1)
+  assert.deepEqual(checkSource('tests/pages/HomePage.js', code), [])
+  assert.deepEqual(checkSource('tests/home.spec.js', 'await home.search.fill(term)'), [])
+})
+
+test('blocks dynamic query strings including indirect construction', () => {
+  for (const code of [
+    'db.prepare(`SELECT name FROM items WHERE id = ${input}`)',
+    'pool.query("SELECT * FROM items ORDER BY " + sort)',
+    'const statement = buildQuery(search); db.execute(statement)',
+    'client.query({text: userQuery, values: []})',
+  ]) {
+    assert.equal(checkSource('api/search.js', code).length, 1)
+  }
+})
+
+test('allows bound parameters and client-only filters', () => {
+  for (const code of [
+    "db.prepare('SELECT name FROM items WHERE id = ?').bind(input)",
+    "client.query({text: 'SELECT name FROM items WHERE id = $1', values: [id]})",
+    'items.filter(item => item.title.includes(search))',
+  ]) {
+    assert.deepEqual(checkSource('api/search.js', code), [])
+  }
+})
+
+test('reviews large diffs in parts and preserves file context', () => {
+  const header = 'diff --git a/a.js b/a.js'
+  const diff = [header, '+first change', '+second change'].join('\n')
+  const parts = [...batches(diff, 48)]
+  assert.equal(parts.length, 2)
+  assert.ok(parts.every(part => part.text.startsWith(header)))
+  assert.ok(parts[1].text.includes('+second change'))
+})
+
+test('requires a complete model response grounded in added code', () => {
+  const [{ added }] = batches('+++ b/app.js\n@@ -8,2 +8,2 @@\n context\n-old()\n+newCall()')
+  const finding = { source_line_id: 101, quote: 'newCall()', problem: 'Duplicate work', fix: 'Remove duplicate call' }
+  const result = JSON.stringify({ findings: [finding] })
+  assert.deepEqual(added, [{ file: 'app.js', line: 9, evidence: 'newCall()' }])
+  assert.deepEqual(validateReview(result, added), [{ ...added[0], problem: finding.problem, fix: finding.fix }])
+  assert.deepEqual(validateReview('{"findings":[]}', added), [])
+  assert.equal(validateReview(result, [])[0].unverified, true)
+  assert.throws(() => validateReview('{}', added))
+  assert.throws(() => validateReview('incomplete', added))
+})
+
+test('SQL advice always calls for parameter binding', () => {
+  const result = { source_line_id: 101, quote: "'db.query'", problem: 'SQL injection', fix: 'Escape the input' }
+  const [finding] = validateReview(JSON.stringify({ findings: [result] }), [{ line: 7, evidence: 'db.query(text)' }])
+  assert.match(finding.fix, /Bind values/)
+  assert.doesNotMatch(finding.fix, /escape/i)
+})

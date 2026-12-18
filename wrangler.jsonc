@@ -1,0 +1,8 @@
+{
+  "name": "porto",
+  "compatibility_date": "2026-12-10",
+  "previews": {},
+  "assets": {
+    "directory": "./dist"
+  }
+}
