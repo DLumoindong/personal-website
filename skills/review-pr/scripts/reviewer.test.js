@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { checkSource } from './policy.js'
-import { batches, validateReview } from './review.js'
+import { publicFinding } from './report.js'
+import { batches, review, validateReview } from './review.js'
+
+test('PR reports include policy and AI feedback without copying raw source', () => {
+  const [issue] = checkSource('tests/home.spec.js', "page.getByText('Hello')")
+  assert.equal(publicFinding(issue).problem, issue.message)
+  const finding = publicFinding({ file: 'src/App.jsx', line: 8, problem: 'Duplicate work',
+    fix: 'Reuse the existing result', evidence: 'source', quote: 'source' })
+  assert.equal(finding.line, 8)
+  assert.equal(finding.fix, 'Reuse the existing result')
+  assert.ok(!('evidence' in finding) && !('quote' in finding))
+  assert.equal(publicFinding({ unverified: true, problem: 'Unclear' }).unverified, true)
+})
 
 test('specs delegate selectors to page objects', () => {
   const code = "const search = page.getByRole('searchbox')"
@@ -57,4 +69,34 @@ test('SQL advice always calls for parameter binding', () => {
   const [finding] = validateReview(JSON.stringify({ findings: [result] }), [{ line: 7, evidence: 'db.query(text)' }])
   assert.match(finding.fix, /Bind values/)
   assert.doesNotMatch(finding.fix, /escape/i)
+})
+
+test('a real quote can support a blocker or an unverified claim', async () => {
+  const [batch] = batches('+++ b/app.js\n@@ -0,0 +1 @@\n+runTask()')
+  const answer = JSON.stringify({ findings: [
+    { source_line_id: 101, quote: 'runTask()', problem: 'Duplicate work', fix: 'Remove the duplicate call' },
+  ] })
+  for (const verdict of ['supported', 'unsupported']) {
+    const responses = [answer, JSON.stringify({ verdict, reason: 'Checked the surrounding code.' })]
+    const [finding] = await review(batch, async () => responses.shift())
+    assert.equal(Boolean(finding.unverified), verdict === 'unsupported')
+    assert.equal(Boolean(finding.fix), verdict === 'supported')
+  }
+  const invalid = [answer, '{}']
+  await assert.rejects(review(batch, async () => invalid.shift()), /Invalid finding verification/)
+})
+
+test('repeated suggestions and copied fixture feedback are advisory', () => {
+  const file = 'example.test.js'
+  const added = [
+    { file, line: 1, evidence: 'const item = loadItem()' },
+    { file, line: 2, evidence: "const example = { problem: 'Missing title', fix: 'Add a title' }" },
+  ]
+  const findings = [
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Move this code', fix: 'Move this code' },
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Missing title', fix: 'Add a title' },
+    { source_line_id: 101, quote: 'loadItem()', problem: 'Missing await', fix: 'Await loadItem()' },
+  ]
+  const results = validateReview(JSON.stringify({ findings }), added)
+  assert.deepEqual(results.map(item => Boolean(item.unverified)), [true, true, false])
 })

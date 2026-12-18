@@ -14,7 +14,10 @@ jobs:
     name: AI code review
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
     steps:
+      - run: echo "REVIEW_REPORT=$RUNNER_TEMP/review.json" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -52,6 +55,31 @@ jobs:
           done
           curl -fsS http://127.0.0.1:8080/health
           node skills/review-pr/scripts/review.js
+      - name: Record interrupted review
+        if: failure()
+        run: |
+          if [ ! -f "$REVIEW_REPORT" ]; then
+            printf '{"pr":%s,"incomplete":true,"findings":[]}\n' "$PR_NUMBER" > "$REVIEW_REPORT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && !cancelled()
+        with:
+          name: pr-review
+          path: ${{ runner.temp }}/review.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+  comment:
+    needs: review
+    if: >-
+      always() && !cancelled() &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    permissions:
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/review-comment.yml
 
   lint:
     name: Website lint
