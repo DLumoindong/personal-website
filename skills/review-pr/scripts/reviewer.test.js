@@ -42,6 +42,18 @@ test('allows bound parameters and client-only filters', () => {
   }
 })
 
+test('a call stays together when its file fits in the next batch', () => {
+  const first = 'diff --git a/a.js b/a.js\n+++ b/a.js\n@@ -0,0 +1 @@\n+start()\n'
+  const second = 'diff --git a/b.js b/b.js\n+++ b/b.js\n@@ -0,0 +1,2 @@\n+run(\n+  value)'
+  const parts = [...batches(first + second, 140)]
+  assert.equal(parts.length, 2)
+  assert.deepEqual(parts[1].added, [
+    { file: 'b.js', line: 1, evidence: 'run(' },
+    { file: 'b.js', line: 2, evidence: '  value)' },
+  ])
+  assert.ok(parts[1].text.includes('+[101]run(\n+[102]  value)'))
+})
+
 test('reviews large diffs in parts and preserves file context', () => {
   const header = 'diff --git a/a.js b/a.js'
   const diff = [header, '+first change', '+second change'].join('\n')
