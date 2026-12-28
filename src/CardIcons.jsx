@@ -6,7 +6,7 @@ function Illustration({ children }) {
   )
 }
 
-export function BayernMunichShirtIcon() {
+export function DeoFootballJerseyIcon() {
   return (
     <Illustration>
       <g transform="rotate(-9 36 32)">
