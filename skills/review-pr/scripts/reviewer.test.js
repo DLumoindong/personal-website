@@ -110,11 +110,14 @@ test('verification sees imported components used as values in another batch', as
     if (data === icons.text) return JSON.stringify({ findings: [claim] })
     const { references } = JSON.parse(data)
     assert.deepEqual(references, cards.added.slice(0, 2))
-    return JSON.stringify({ verdict: 'unsupported', reason: 'The card uses the imported component.' })
+    return JSON.stringify({ verdict: 'supported', reason: 'No direct calls found.' })
   }
   const [result] = await review(icons, ask, [...icons.added, ...cards.added])
   assert.equal(result.unverified, true)
   assert.equal(result.fix, undefined)
+  const responses = [JSON.stringify({ findings: [claim] }), JSON.stringify({ verdict: 'supported', reason: 'No uses.' })]
+  const [noReferences] = await review(icons, async () => responses.shift())
+  assert.equal(noReferences.fix, claim.fix)
 })
 
 test('a test assertion can demonstrate a test defect but cannot establish an implementation claim', async () => {
