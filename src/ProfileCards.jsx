@@ -1,10 +1,10 @@
 import { useId, useState } from 'react'
-import { DeoFootballJerseyIcon, NissanSkylineR32Icon, DunePaperbackIcon, TachometerIcon } from './CardIcons.jsx'
+import { FootballJerseyIcon, NissanSkylineR32Icon, DunePaperbackIcon, TachometerIcon } from './CardIcons.jsx'
 
 const sections = [
   {
     title: 'About me',
-    icon: DeoFootballJerseyIcon,
+    icon: FootballJerseyIcon,
     text: 'Hey, I’m Deo. I’m into building things for the web, Japanese cars, football, and getting lost in science fiction. This is my little space to share it all.',
   },
   {

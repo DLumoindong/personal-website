@@ -1,3 +1,6 @@
+// The jersey and paperback lean in opposite directions around the viewBox center.
+const tiltDegrees = 9
+
 function Illustration({ children }) {
   return (
     <svg className="illustration" viewBox="0 0 72 64" aria-hidden="true">
@@ -6,10 +9,10 @@ function Illustration({ children }) {
   )
 }
 
-export function DeoFootballJerseyIcon() {
+export function FootballJerseyIcon() {
   return (
     <Illustration>
-      <g transform="rotate(-9 36 32)">
+      <g transform={`rotate(${-tiltDegrees} 36 32)`}>
         <path d="M27 6q9 4 18 0l13 5 9 16-11 6-4-7v31H20V26l-4 7-11-6 9-16Z" fill="#db2538" strokeWidth="2" />
         <path d="M21 25v31h5V24Zm30 0v31h-5V24Z" fill="#af1630" stroke="none" />
         <g stroke="#fff7eb" strokeWidth="2">
@@ -48,7 +51,7 @@ export function NissanSkylineR32Icon() {
 export function DunePaperbackIcon() {
   return (
     <Illustration>
-      <g transform="rotate(9 36 32)" strokeWidth="2">
+      <g transform={`rotate(${tiltDegrees} 36 32)`} strokeWidth="2">
         <rect x="15" y="7" width="42" height="52" rx="4" fill="#fff0ce" />
         <path d="M15 55V10q0-5 5-5h37v46H20q-5 0-5 4Z" fill="#f5ad5b" />
         <g stroke="none">
