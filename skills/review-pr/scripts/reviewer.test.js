@@ -4,14 +4,13 @@ import { checkSource } from './policy.js'
 import { publicFinding } from './report.js'
 import { batches, review, validateReview } from './review.js'
 
-test('PR reports include policy and AI feedback without copying raw source', () => {
+test('public reports expose only the intended fields for policy and AI findings', () => {
   const [issue] = checkSource('tests/home.spec.js', "page.getByText('Hello')")
-  assert.equal(publicFinding(issue).problem, issue.message)
-  const finding = publicFinding({ file: 'src/App.jsx', line: 8, problem: 'Duplicate work',
-    fix: 'Reuse the existing result', evidence: 'source', quote: 'source' })
-  assert.equal(finding.line, 8)
-  assert.equal(finding.fix, 'Reuse the existing result')
-  assert.ok(!('evidence' in finding) && !('quote' in finding))
+  const policy = { file: issue.file, line: issue.line, problem: issue.message, fix: undefined, unverified: undefined }
+  const ai = { file: 'src/App.jsx', line: 8, problem: 'Duplicate work', fix: 'Reuse the existing result', unverified: false }
+  const privateFields = { evidence: 'full line', quote: 'excerpt' }
+  assert.deepEqual(publicFinding({ ...issue, ...privateFields }), policy)
+  assert.deepEqual(publicFinding({ ...ai, ...privateFields }), ai)
   assert.equal(publicFinding({ unverified: true, problem: 'Unclear' }).unverified, true)
 })
 
@@ -84,6 +83,23 @@ test('a real quote can support a blocker or an unverified claim', async () => {
   }
   const invalid = [answer, '{}']
   await assert.rejects(review(batch, async () => invalid.shift()), /Invalid finding verification/)
+})
+
+test('a test assertion can demonstrate a test defect but cannot establish an implementation claim', async () => {
+  const [batch] = batches('+++ b/report.test.js\n@@ -0,0 +1,2 @@\n+const issue = {}\n+assert.equal(publicFinding(issue).problem, issue.message)')
+  const cases = [
+    ['implementation_claim', 'Public finding should not include raw source.', 'Remove the raw source.'],
+    ['test_defect', 'The assertion compares two undefined values.', 'Set an expected message.'],
+  ]
+  for (const [verdict, problem, fix] of cases) {
+    const responses = [
+      JSON.stringify({ findings: [{ source_line_id: 102, quote: 'publicFinding(issue)', problem, fix }] }),
+      JSON.stringify({ verdict, reason: 'Checked the cited assertion.' }),
+    ]
+    const [finding] = await review(batch, async () => responses.shift())
+    assert.equal(Boolean(finding.unverified), verdict === 'implementation_claim')
+    assert.equal(finding.fix, verdict === 'test_defect' ? fix : undefined)
+  }
 })
 
 test('repeated suggestions and copied fixture feedback are advisory', () => {
