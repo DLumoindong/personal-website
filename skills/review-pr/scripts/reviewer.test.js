@@ -97,6 +97,26 @@ test('a real quote can support a blocker or an unverified claim', async () => {
   await assert.rejects(review(batch, async () => invalid.shift()), /Invalid finding verification/)
 })
 
+test('verification sees imported components used as values in another batch', async () => {
+  const [icons] = batches('+++ b/icons.jsx\n@@ -0,0 +1 @@\n+export function BookIcon() {')
+  const [cards] = batches([
+    '+++ b/cards.jsx', '@@ -0,0 +1,3 @@',
+    "+import { BookIcon } from './icons.jsx'",
+    '+const card = { icon: BookIcon }',
+    '+const BookIconLarge = null',
+  ].join('\n'))
+  const claim = { source_line_id: 101, quote: 'BookIcon()', problem: 'Unused function', fix: 'Remove it' }
+  const ask = async (system, data) => {
+    if (data === icons.text) return JSON.stringify({ findings: [claim] })
+    const { references } = JSON.parse(data)
+    assert.deepEqual(references, cards.added.slice(0, 2))
+    return JSON.stringify({ verdict: 'unsupported', reason: 'The card uses the imported component.' })
+  }
+  const [result] = await review(icons, ask, [...icons.added, ...cards.added])
+  assert.equal(result.unverified, true)
+  assert.equal(result.fix, undefined)
+})
+
 test('a test assertion can demonstrate a test defect but cannot establish an implementation claim', async () => {
   const [batch] = batches('+++ b/report.test.js\n@@ -0,0 +1,2 @@\n+const issue = {}\n+assert.equal(publicFinding(issue).problem, issue.message)')
   const cases = [
