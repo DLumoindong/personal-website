@@ -1,0 +1,85 @@
+name: PR review comment
+
+on:
+  workflow_call:
+  # Fork and Dependabot checks have a read-only token. Publish their report
+  # from the default branch after the read-only workflow finishes.
+  workflow_run:
+    workflows: [Website checks]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  publish:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion != 'cancelled' &&
+       (github.event.workflow_run.head_repository.full_name != github.repository ||
+        github.event.workflow_run.actor.login == 'dependabot[bot]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      # Never check out PR code with the comment token.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pr-review
+          path: ${{ runner.temp }}/review
+          github-token: ${{ github.event_name == 'workflow_run' && github.token || '' }}
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs')
+            const path = process.env.RUNNER_TEMP + '/review/review.json'
+            const stat = fs.lstatSync(path)
+            if (!stat.isFile() || stat.size > 2_000_000) throw Error('Invalid review report')
+            const report = JSON.parse(fs.readFileSync(path, 'utf8'))
+            const { pull_request: pr, workflow_run: run } = context.payload
+            const { owner, repo } = context.repo
+            const sha = pr ? pr.head.sha : run.head_sha
+            const number = pr ? pr.number : report.pr
+            if (!Number.isSafeInteger(number) || number < 1) throw Error('Invalid PR number')
+            const { data: current } = await github.rest.pulls.get({ owner, repo, pull_number: number })
+            if (current.state !== 'open' || current.head.sha !== sha ||
+                (run && (current.head.repo?.id !== run.head_repository.id ||
+                         current.head.ref !== run.head_branch))) {
+              return core.info('Skipping a stale or unrelated review')
+            }
+
+            const marker = '<!-- website-pr-review -->'
+            const url = `${context.serverUrl}/${owner}/${repo}`
+            const runId = run?.id ?? context.runId
+            const findings = report.findings
+            const blocking = findings.filter(f => !f.unverified).length
+            const summary = report.incomplete ? 'Review incomplete. See the run for details.'
+              : findings.length ? `${blocking} blocking · ${findings.length - blocking} advisory`
+              : 'No findings.'
+            const lines = [marker, '## Website code review', '',
+              `${summary} · [${sha.slice(0, 7)}](${url}/commit/${sha}) · [View run](${url}/actions/runs/${runId})`]
+            if (report.skippedAI) lines.push('', 'Fix the policy checks to start the AI review.')
+
+            // Only trusted metadata becomes Markdown. Keep model output and paths inert.
+            const safe = value => String(value).slice(0, 800).replaceAll('&', '&amp;')
+              .replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;')
+            for (const f of findings) {
+              const location = f.file && f.line ? `${f.file}:${f.line}\n` : ''
+              const text = location + f.problem + (f.fix ? '\nSuggested fix: ' + f.fix : '')
+              const item = `**${f.unverified ? 'Advisory · unverified' : 'Blocking'}**\n<pre>${safe(text)}</pre>`
+              if (lines.join('\n').length + item.length > 60000) {
+                lines.push('', 'See the run for additional findings.')
+                break
+              }
+              lines.push('', item)
+            }
+            const body = lines.join('\n')
+            const target = { owner, repo, issue_number: number }
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, per_page: 100 })
+            const existing = comments.find(c => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker))
+            if (!existing) await github.rest.issues.createComment({ ...target, body })
+            else if (existing.body !== body) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body })
+            }
