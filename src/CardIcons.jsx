@@ -6,7 +6,7 @@ function Illustration({ children }) {
   )
 }
 
-export function BayernShirt() {
+export function BayernMunichShirtIcon() {
   return (
     <Illustration>
       <g transform="rotate(-9 36 32)">
@@ -23,7 +23,7 @@ export function BayernShirt() {
   )
 }
 
-export function SkylineR32() {
+export function NissanSkylineR32Icon() {
   return (
     <Illustration>
       <g stroke="#23252a" strokeWidth="2">
@@ -45,7 +45,7 @@ export function SkylineR32() {
   )
 }
 
-export function DunePaperback() {
+export function DunePaperbackIcon() {
   return (
     <Illustration>
       <g transform="rotate(9 36 32)" strokeWidth="2">
@@ -71,7 +71,7 @@ export function DunePaperback() {
   )
 }
 
-export function Tachometer() {
+export function TachometerIcon() {
   return (
     <Illustration>
       <circle cx="36" cy="32" r="27" fill="#24272e" strokeWidth="2" />

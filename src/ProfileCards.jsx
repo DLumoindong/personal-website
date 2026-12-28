@@ -1,25 +1,25 @@
 import { useId, useState } from 'react'
-import { BayernShirt, SkylineR32, DunePaperback, Tachometer } from './CardIcons.jsx'
+import { BayernMunichShirtIcon, NissanSkylineR32Icon, DunePaperbackIcon, TachometerIcon } from './CardIcons.jsx'
 
 const sections = [
   {
     title: 'About me',
-    icon: BayernShirt,
+    icon: BayernMunichShirtIcon,
     text: 'Hey, I’m Deo. I’m into building things for the web, Japanese cars, football, and getting lost in science fiction. This is my little space to share it all.',
   },
   {
     title: 'Projects',
-    icon: SkylineR32,
+    icon: NissanSkylineR32Icon,
     text: 'My first project here is the site itself. It runs on React and Vite. Try the theme switch to see the sun set over the lake.',
   },
   {
     title: 'Interests',
-    icon: DunePaperback,
+    icon: DunePaperbackIcon,
     text: 'My favorite JDM car is the Nissan Skyline GT-R R32. I support Bayern Munich, and my favorite sci-fi novel is Frank Herbert’s Dune.',
   },
   {
     title: 'Experience',
-    icon: Tachometer,
+    icon: TachometerIcon,
     text: 'I’m currently working on this personal site, experimenting with React components, responsive layouts, and SVG illustrations.',
   },
 ]
